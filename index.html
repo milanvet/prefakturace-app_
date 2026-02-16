@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automatické přefakturování s AI</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 25px;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.25);
+        }
+
+        .api-setup {
+            background: linear-gradient(135deg, #fff3cd 0%, #ffe8a1 100%);
+            border: 2px solid #ffc107;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+
+        .api-setup h3 {
+            color: #856404;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        input[type="text"], input[type="password"], input[type="number"], select {
+            width: 100%;
+            padding: 14px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 1.05em;
+            margin-bottom: 15px;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            padding: 14px 35px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.05em;
+            font-weight: 600;
+            cursor: pointer;
+            margin-right: 10px;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            padding: 8px 15px;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 60px 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f8f9ff;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+
+        .upload-icon {
+            font-size: 5em;
+            margin-bottom: 20px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 16px;
+            text-align: left;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        th {
+            background: linear-gradient(135deg, #f8f9ff 0%, #f0f2ff 100%);
+            font-weight: 700;
+            color: #667eea;
+            text-transform: uppercase;
+            font-size: 0.85em;
+        }
+
+        tr:hover {
+            background: #f8f9ff;
+        }
+
+        .summary {
+            background: linear-gradient(135deg, #f8f9ff 0%, #f0f2ff 100%);
+            padding: 30px;
+            border-radius: 15px;
+            margin-top: 25px;
+            border: 2px solid #e8ebff;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            font-size: 1.15em;
+        }
+
+        .summary-row.total {
+            border-top: 3px solid #667eea;
+            font-weight: 800;
+            font-size: 1.5em;
+            color: #667eea;
+            margin-top: 15px;
+            padding-top: 20px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px 20px;
+            background: #f8f9ff;
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+
+        .spinner {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #667eea;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .status-message {
+            padding: 18px 24px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: none;
+            font-weight: 500;
+        }
+
+        .status-success { background: #d4edda; color: #155724; border: 2px solid #c3e6cb; }
+        .status-error { background: #f8d7da; color: #721c24; border: 2px solid #f5c6cb; }
+        .status-info { background: #d1ecf1; color: #0c5460; border: 2px solid #bee5eb; }
+
+        .hidden { display: none; }
+
+        .step {
+            margin-bottom: 40px;
+        }
+
+        .step-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .step-number {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.4em;
+            margin-right: 20px;
+        }
+
+        .step-title {
+            font-size: 1.6em;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .customer-info {
+            background: linear-gradient(135deg, #f8f9ff 0%, #f0f2ff 100%);
+            padding: 30px;
+            border-radius: 15px;
+            margin-top: 20px;
+            border: 2px solid #e8ebff;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .info-item {
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+        }
+
+        .info-label {
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+            text-transform: uppercase;
+        }
+
+        .file-preview {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9ff;
+            border-radius: 12px;
+            border: 2px solid #e8ebff;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: #667eea;
+            font-size: 1.1em;
+        }
+
+        .api-status {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .api-status.ready {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .api-status.not-ready {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        code {
+            background: rgba(0,0,0,0.05);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Automatické přefakturování</h1>
+            <p>Cloud verze - funguje odkudkoliv</p>
+        </div>
+
+        <div class="card">
+            <div class="api-setup">
+                <h3>🔑 Nastavení API klíče</h3>
+                <p style="color: #856404; margin-bottom: 15px;">
+                    Získejte API klíč na <a href="https://console.anthropic.com" target="_blank" style="color: #667eea;">console.anthropic.com</a> 
+                    (nové účty dostávají $5 kredit zdarma)
+                </p>
+                <input type="password" id="apiKey" placeholder="sk-ant-api03-..." />
+                <button class="btn btn-success" onclick="saveApiKey()">💾 Uložit klíč</button>
+                <div style="margin-top: 10px;">
+                    <strong>Status:</strong>
+                    <span class="api-status not-ready" id="apiStatus">Není nastaven</span>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-header">
+                    <div class="step-number">1</div>
+                    <div class="step-title">Nahrajte PDF fakturu</div>
+                </div>
+                
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📄</div>
+                    <h3>Klikněte nebo přetáhněte PDF</h3>
+                    <p style="color: #666; margin-top: 10px;">Claude AI automaticky přečte položky</p>
+                    <input type="file" id="fileInput" accept=".pdf" />
+                </div>
+
+                <div class="file-preview hidden" id="filePreview">
+                    <span class="file-name" id="fileName"></span>
+                </div>
+
+                <div class="status-message" id="statusMessage"></div>
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p style="color: #667eea; font-size: 1.1em; font-weight: 600;">Zpracovávám...</p>
+                </div>
+            </div>
+
+            <div class="step hidden" id="step2">
+                <div class="step-header">
+                    <div class="step-number">2</div>
+                    <div class="step-title">Položky (<span id="itemCount">0</span>)</div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 30%;">Název</th>
+                            <th>Množství</th>
+                            <th>Jednotka</th>
+                            <th>Jedn. cena</th>
+                            <th>Bez DPH</th>
+                            <th>DPH</th>
+                            <th>S DPH</th>
+                            <th>Akce</th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemsBody"></tbody>
+                </table>
+
+                <div class="summary">
+                    <div class="summary-row">
+                        <span>Celkem bez DPH:</span>
+                        <strong id="totalNoDPH">0,00 Kč</strong>
+                    </div>
+                    <div class="summary-row">
+                        <span>DPH 21%:</span>
+                        <strong id="totalDPH">0,00 Kč</strong>
+                    </div>
+                    <div class="summary-row total">
+                        <span>CELKEM:</span>
+                        <strong id="totalWithDPH">0,00 Kč</strong>
+                    </div>
+                </div>
+
+                <button class="btn btn-secondary" onclick="addItem()" style="margin-top: 20px;">+ Přidat</button>
+            </div>
+
+            <div class="step hidden" id="step3">
+                <div class="step-header">
+                    <div class="step-number">3</div>
+                    <div class="step-title">Zákazník</div>
+                </div>
+
+                <input type="text" id="ico" placeholder="IČO (8 číslic)" maxlength="8" />
+                <button class="btn btn-primary" onclick="fetchARES()">🔍 ARES</button>
+
+                <div class="customer-info hidden" id="customerInfo">
+                    <h3 style="margin-bottom: 15px; color: #667eea;">📋 Odběratel</h3>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-label">Název</div>
+                            <div id="companyName">-</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">IČO</div>
+                            <div id="companyICO">-</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">DIČ</div>
+                            <div id="companyDIC">-</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Adresa</div>
+                            <div id="companyAddress">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="step hidden" id="step4">
+                <div class="step-header">
+                    <div class="step-number">4</div>
+                    <div class="step-title">Stáhnout</div>
+                </div>
+
+                <button class="btn btn-primary" onclick="downloadCSV()">📥 CSV</button>
+                <button class="btn btn-success" onclick="downloadExcel()">📊 Excel</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
